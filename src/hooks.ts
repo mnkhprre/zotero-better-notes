@@ -1,4 +1,5 @@
 import { config } from "../package.json";
+import { showHint } from "./utils/hint";
 import { initLocale } from "./utils/locale";
 import { registerPrefsWindow } from "./modules/preferenceWindow";
 import { registerNoteLinkProxyHandler } from "./modules/noteLink";
@@ -202,9 +203,7 @@ function initGlobalMainNoteButton(win: _ZoteroTypes.MainWindow) {
     if (mainNoteId > 0) {
       onOpenNote(mainNoteId, "tab", { forceTakeover: true });
     } else {
-      win.ZoteroPane.displayMessage(
-        "No Main Note set. Use right-click on a note to set it.",
-      );
+      showHint("No Main Note set. Use right-click on a note to set it.");
     }
   });
 

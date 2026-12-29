@@ -22,6 +22,11 @@
     <title data-l10n-id="title"></title>
     <meta charset="utf-8" />
     <script src="chrome://zotero/content/include.js"></script>
+    <script>
+      if (typeof window.goBuildEditContextMenu !== "function") {
+        window.goBuildEditContextMenu = function () {};
+      }
+    </script>
     <script src="chrome://zotero/content/customElements.js"></script>
     <script src="chrome://__addonRef__/content/scripts/customElements.js"></script>
     <script src="chrome://__addonRef__/content/scripts/workspaceWindow.js"></script>

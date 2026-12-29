@@ -14,6 +14,7 @@ export function loadScriptIntoEditor(win: Window, url: string) {
     target: win,
     // Plugin reloads in development must not run a stale cached copy.
     ignoreCache: true,
+    allowUnsafeURL: true,
   });
 }
 

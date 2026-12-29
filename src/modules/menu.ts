@@ -1,4 +1,5 @@
 import { config } from "../../package.json";
+import { showHint } from "../utils/hint";
 
 interface BNMenuContext {
   items?: Zotero.Item[];
@@ -250,9 +251,7 @@ export function registerMenus() {
             recentIds.join(","),
           );
 
-          Zotero.getMainWindow()?.ZoteroPane?.displayMessage(
-            "Note set as Main Note",
-          );
+          showHint("Note set as Main Note");
         },
       },
       {
