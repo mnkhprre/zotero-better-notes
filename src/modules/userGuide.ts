@@ -73,12 +73,19 @@ You can find more information in the following links:
     .addStep({
       title: getString("userGuide-createNoteButton-title"),
       description: getString("userGuide-createNoteButton-desc"),
-      element: "#zotero-tb-note-add",
+      element: () => getLibraryElement(win, "zotero-tb-note-add")!,
       showButtons: ["prev", "next"],
       showProgress: true,
       onBeforeRender: async () => {
-        const Zotero_Tabs = Zotero.getMainWindow().Zotero_Tabs;
-        Zotero_Tabs.select("zotero-pane");
+        const Zotero_Tabs = win.Zotero_Tabs as any;
+        // Zotero 11: library tab IDs are no longer always "zotero-pane"
+        const libraryTabID =
+          typeof Zotero_Tabs.isLibraryTab === "function"
+            ? (Zotero_Tabs._tabs as { id: string }[]).find((tab) =>
+                Zotero_Tabs.isLibraryTab(tab.id),
+              )?.id
+            : "zotero-pane";
+        if (libraryTabID) Zotero_Tabs.select(libraryTabID);
         const collectionsView = win.ZoteroPane.collectionsView;
         collectionsView && collectionsView.selectLibrary(1);
       },
@@ -105,7 +112,12 @@ You can find more information in the following links:
     .addStep({
       title: getString("userGuide-openNote-title"),
       description: getString("userGuide-openNote-desc"),
-      element: "#item-tree-main-default .row.selected",
+      // Zotero 11: the item tree id has a view-specific suffix
+      // (item-tree-main-default, item-tree-main-<view>...)
+      element: () =>
+        getLibraryRoot(win).querySelector(
+          '[id^="item-tree-main"] .row.selected',
+        )!,
       showButtons: ["next"],
       nextBtnText: getString("userGuide-openNote-next"),
       showProgress: true,
@@ -236,7 +248,25 @@ You can find more information in the following links:
       showButtons: ["prev", "close"],
       showProgress: true,
     })
-    .show(doc);
+    // Zotero 11 renamed Node.ownerGlobal to documentGlobal, and toolkit's
+    // Guide.show() only reads doc.ownerGlobal; hand it the window directly.
+    .show({ ownerGlobal: win } as unknown as Document);
 
   addon.data.hint.silent = false;
+}
+
+/**
+ * The selected library tab's library view (Zotero 11+), or the document on
+ * older versions, where the library UI lives directly in the window.
+ */
+function getLibraryRoot(win: _ZoteroTypes.MainWindow): ParentNode {
+  return (win.ZoteroPane as any).libraryView ?? win.document;
+}
+
+function getLibraryElement(win: _ZoteroTypes.MainWindow, id: string) {
+  const libraryView = (win.ZoteroPane as any).libraryView;
+  return (
+    (libraryView?.getElement(id) as Element | null) ??
+    win.document.getElementById(id)
+  );
 }

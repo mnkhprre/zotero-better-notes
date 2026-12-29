@@ -33,15 +33,20 @@ async function startup({ id, version, resourceURI, rootURI }, reason) {
   };
   ctx._globalThis = ctx;
 
-  Services.scriptloader.loadSubScript(
+  Services.scriptloader.loadSubScriptWithOptions(
     `${rootURI}/chrome/content/scripts/__addonRef__.js`,
-    ctx,
+    { target: ctx, allowUnsafeURL: true },
   );
   await Zotero.__addonInstance__.hooks.onStartup();
 }
 
 function onMainWindowLoad({ window: win }) {
   Zotero.__addonInstance__.hooks.onMainWindowLoad(win);
+}
+
+// Zotero 11+
+function onLibraryViewLoad({ window: win, libraryView }) {
+  Zotero.__addonInstance__.hooks.onLibraryViewLoad(win, libraryView);
 }
 
 function onMainWindowUnload({ window: win }) {

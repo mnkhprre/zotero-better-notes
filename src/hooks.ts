@@ -38,7 +38,6 @@ import {
   createNoteFromMD,
   createNote,
 } from "./modules/createNote";
-import { createZToolkit } from "./utils/ztoolkit";
 import { waitUtilAsync } from "./utils/wait";
 import { initSyncList } from "./modules/sync/api";
 import { getFocusedWindow } from "./utils/window";
@@ -91,13 +90,35 @@ async function onStartup() {
 
   setSyncing();
 
-  await Promise.all(Zotero.getMainWindows().map(onMainWindowLoad));
+  // Zotero doesn't call window/library view hooks for windows that were
+  // already open when the plugin started, so catch them up here.
+  await Promise.all(
+    Zotero.getMainWindows().map(async (win) => {
+      await onMainWindowLoad(win);
+      for (const libraryView of getLibraryViews(win)) {
+        await onLibraryViewLoad(win, libraryView);
+      }
+    }),
+  );
 
   // For testing
   addon.data.initialized = true;
 }
 
-async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
+// Zotero doesn't wait for async hooks, so library view hooks can start before
+// their window's setup has finished; they await it through this map.
+const windowSetup = new WeakMap<Window, Promise<void>>();
+
+function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
+  let setup = windowSetup.get(win);
+  if (!setup) {
+    setup = setUpMainWindow(win);
+    windowSetup.set(win, setup);
+  }
+  return setup;
+}
+
+async function setUpMainWindow(win: _ZoteroTypes.MainWindow): Promise<void> {
   try {
     await waitUtilAsync(() => win.document.readyState === "complete");
   } catch (e) {
@@ -105,9 +126,9 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
     return;
   }
 
-  Services.scriptloader.loadSubScript(
+  Services.scriptloader.loadSubScriptWithOptions(
     `chrome://${config.addonRef}/content/scripts/customElements.js`,
-    win,
+    { target: win, allowUnsafeURL: true },
   );
 
   win.document.l10n?.addResourceIds([
@@ -123,9 +144,6 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
     win.goBuildEditContextMenu = () => {};
   }
 
-  // Create ztoolkit for every window
-  addon.data.ztoolkit = createZToolkit();
-
   registerNotify(["tab", "item", "item-tag"], win);
 
   initTemplates();
@@ -136,6 +154,22 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
 
   initGlobalMainNoteButton(win);
 
+  // Zotero 11 creates library views after onMainWindowLoad and calls
+  // onLibraryViewLoad for them; older versions have no library views.
+  if (!supportsLibraryViews(win)) {
+    showUserGuide(win);
+  }
+}
+
+/**
+ * Zotero 11+: called for each library view (library tab) once it has loaded.
+ * A main window can have any number of library views, including none.
+ */
+async function onLibraryViewLoad(
+  win: _ZoteroTypes.MainWindow,
+  libraryView: unknown,
+): Promise<void> {
+  await windowSetup.get(win);
   showUserGuide(win);
 }
 
@@ -193,13 +227,27 @@ function initGlobalMainNoteButton(win: _ZoteroTypes.MainWindow) {
 }
 
 async function onMainWindowUnload(win: Window): Promise<void> {
+  windowSetup.delete(win);
+  // Only undo this window's own setup. Since Zotero 11, note/reader windows
+  // are main windows too, so anything global here would also break the
+  // windows that stay open; global teardown belongs in onShutdown.
   win.document.l10n?.removeResourceIds([
     `${config.addonRef}-mainWindow.ftl`,
     `${config.addonRef}-notePreview.ftl`,
     `${config.addonRef}-noteRelation.ftl`,
     `${config.addonRef}-outline.ftl`,
   ]);
-  ztoolkit.unregisterAll();
+}
+
+function supportsLibraryViews(win: _ZoteroTypes.MainWindow) {
+  return "libraryViews" in (win.ZoteroPane ?? {});
+}
+
+function getLibraryViews(win: _ZoteroTypes.MainWindow): unknown[] {
+  if (!supportsLibraryViews(win)) return [];
+  return (
+    (win.ZoteroPane as any).libraryViews as { loaded?: boolean }[]
+  ).filter((view) => view.loaded);
 }
 
 function onShutdown(): void {
@@ -438,6 +486,7 @@ const onShowLibraryGraph = showLibraryGraph;
 export default {
   onStartup,
   onMainWindowLoad,
+  onLibraryViewLoad,
   onMainWindowUnload,
   onShutdown,
   onNotify,

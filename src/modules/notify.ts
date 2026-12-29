@@ -1,7 +1,12 @@
+const windowNotifyIDs = new WeakMap<Window, string>();
+
 export function registerNotify(
   types: _ZoteroTypes.Notifier.Type[],
   win: Window,
 ) {
+  // Keep a single observer per window even if setup runs twice for it
+  // (e.g. a window opening while the plugin catches up at startup).
+  if (windowNotifyIDs.has(win)) return;
   const callback = {
     notify: async (...data: Parameters<_ZoteroTypes.Notifier.Notify>) => {
       if (!addon?.data.alive) {
@@ -16,12 +21,14 @@ export function registerNotify(
 
   // Register the callback in Zotero as an item observer
   const notifyID = Zotero.Notifier.registerObserver(callback, types);
+  windowNotifyIDs.set(win, notifyID);
 
   // Unregister callback when the window closes (important to avoid a memory leak)
   win.addEventListener(
     "unload",
     (e: Event) => {
       unregisterNotify(notifyID);
+      windowNotifyIDs.delete(win);
     },
     false,
   );
