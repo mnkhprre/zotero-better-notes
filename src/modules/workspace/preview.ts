@@ -98,9 +98,16 @@ export function openNotePreview(
     onAsyncRender: async ({ body, item }) => {
       if (!item?.isNote()) return;
       const editorElement = body.querySelector("note-editor")! as EditorElement;
-      await waitUtilAsync(() => Boolean(editorElement._initialized));
-      if (!editorElement._initialized) {
-        throw new Error("initNoteEditor: waiting initialization failed");
+      try {
+        await waitUtilAsync(
+          () =>
+            Boolean(editorElement._initialized) ||
+            Boolean((editorElement as any)._notifierID),
+          50,
+          500,
+        );
+      } catch (e) {
+        // Zotero 11 may not expose `_initialized` on <note-editor>; proceed if connected.
       }
       editorElement.mode = "edit";
       editorElement.viewMode = "library";

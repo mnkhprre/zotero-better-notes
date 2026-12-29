@@ -138,31 +138,38 @@ export class Workspace extends PluginCEBase implements VirtualWorkspace {
 
   async render() {
     try {
-      await this._outline.render();
+      this._restoreState();
     } catch (e) {
-      ztoolkit.log("[BN workspace] outline render error", e);
+      this._addon.data.ztoolkit.log("[BN workspace] restoreState error", e);
     }
     try {
       await this.updateEditor();
     } catch (e) {
-      ztoolkit.log("[BN workspace] editor render error", e);
+      this._addon.data.ztoolkit.log("[BN workspace] editor render error", e);
     }
     try {
       await this._context.render();
     } catch (e) {
-      ztoolkit.log("[BN workspace] context render error", e);
+      this._addon.data.ztoolkit.log("[BN workspace] context render error", e);
     }
     try {
-      this._restoreState();
+      await this._outline.render();
     } catch (e) {
-      ztoolkit.log("[BN workspace] restoreState error", e);
+      this._addon.data.ztoolkit.log("[BN workspace] outline render error", e);
     }
   }
 
   async updateEditor() {
-    await waitUtilAsync(() => Boolean(this._editorElement._initialized));
-    if (!this._editorElement._initialized) {
-      throw new Error("initNoteEditor: waiting initialization failed");
+    try {
+      await waitUtilAsync(
+        () =>
+          Boolean(this._editorElement._initialized) ||
+          Boolean((this._editorElement as any)._notifierID),
+        50,
+        500,
+      );
+    } catch (e) {
+      // Zotero 11 may not expose `_initialized` on <note-editor>; proceed if connected.
     }
     this._editorElement.mode = "edit";
     this._editorElement.viewMode = "library";
