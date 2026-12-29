@@ -19,9 +19,13 @@ export async function openWorkspaceWindow(
     "#workspace-container",
   ) as XULBoxElement;
   const workspace = await addon.hooks.onInitWorkspace(container, item);
-  workspace?.scrollEditorTo(options);
+  try {
+    workspace?.scrollEditorTo(options);
+  } catch (e) {
+    ztoolkit.log("[BN workspaceWindow] scrollEditorTo error", e);
+  }
 
   win.focus();
-  win.updateTitle();
+  win.updateTitle?.();
   return win;
 }

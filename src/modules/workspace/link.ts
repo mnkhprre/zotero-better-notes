@@ -148,9 +148,11 @@ async function renderSection(
     const row = doc.createElement("div");
     row.className = "row";
 
-    const icon = ztoolkit
-      .getGlobal("require")("components/icons")
-      .getCSSItemTypeIcon("note");
+    const rawIcon = (
+      (doc.defaultView as any)?.require || ztoolkit.getGlobal("require")
+    )("components/icons").getCSSItemTypeIcon("note");
+    const icon =
+      rawIcon && rawIcon.ownerDocument !== doc ? doc.adoptNode(rawIcon) : rawIcon;
 
     const label = doc.createElement("div");
     label.className = "label";

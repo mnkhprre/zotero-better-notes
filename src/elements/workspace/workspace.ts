@@ -137,11 +137,26 @@ export class Workspace extends PluginCEBase implements VirtualWorkspace {
   }
 
   async render() {
-    await this._outline.render();
-    await this.updateEditor();
-    await this._context.render();
-
-    this._restoreState();
+    try {
+      await this._outline.render();
+    } catch (e) {
+      ztoolkit.log("[BN workspace] outline render error", e);
+    }
+    try {
+      await this.updateEditor();
+    } catch (e) {
+      ztoolkit.log("[BN workspace] editor render error", e);
+    }
+    try {
+      await this._context.render();
+    } catch (e) {
+      ztoolkit.log("[BN workspace] context render error", e);
+    }
+    try {
+      this._restoreState();
+    } catch (e) {
+      ztoolkit.log("[BN workspace] restoreState error", e);
+    }
   }
 
   async updateEditor() {
