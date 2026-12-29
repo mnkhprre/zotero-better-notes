@@ -3,13 +3,13 @@
     "Knowledge4Zotero@windingwind.com": {
       "updates": [
         {
-          "version": "3.3.6",
-          "update_link": "https://github.com/mnkhprre/zotero-better-notes/releases/download/v3.3.6/better-notes-for-zotero.xpi",
-          "update_hash": "sha512:74877abcd8eec7372c146267c378f6dc0508bd60a246fee03642892c82c6c2afa04f1b546903afeea252c6bf80710e88f2bac2f120574dc0a487dacf4b8928e0",
+          "version": "3.3.7",
+          "update_link": "https://github.com/mnkhprre/zotero-better-notes/releases/download/v3.3.7/better-notes-for-zotero.xpi",
+          "update_hash": "sha512:06a24a3f0ad15bd24fb6e5f8de0da7b4cbcea390b45b37d4ae38eeca6a78881807444c652e4cff5cbf772cba7fbc4af7bfab0465dfc5b52775f9bf0547a4c209",
           "applications": {
             "zotero": {
               "strict_min_version": "8.0-beta.21",
-              "strict_max_version": "11.0.*"
+              "strict_max_version": "11.*"
             }
           }
         }
