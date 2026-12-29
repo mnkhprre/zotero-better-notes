@@ -80,7 +80,6 @@ export class OutboundCreator extends PluginCEBase {
 
     io.targetNoteID = this.currentNote!.id;
     io.sourceNoteIDs = this.targetNotes.map((item) => item.id).filter(Boolean);
-    io.content = content;
     io.lineIndex = this.getIndexToInsert();
   }
 

@@ -364,9 +364,7 @@ export async function initEditorToolbar(editor: Zotero.EditorInstance) {
           actionText,
           async () => {
             editor.saveSync();
-            const currentNoteLink = addon.api.convert.note2link(noteItem, {
-              lineIndex: getLineAtCursor(editor),
-            });
+            const currentNoteLink = addon.api.convert.note2link(noteItem);
             const html = `<p dir="ltr"><a href="${currentNoteLink}" rel="noopener noreferrer nofollow">${noteItem.getNoteTitle() || noteItem.id}</a></p>`;
 
             let idx = curPos === "start" ? 0 : -1;
@@ -384,7 +382,7 @@ export async function initEditorToolbar(editor: Zotero.EditorInstance) {
             }
 
             await addon.api.note.insert(mainNote, html, idx, false);
-            const backlink = `\n<p dir="ltr">Referred in <a href="${addon.api.convert.note2link(mainNote, { lineIndex: idx })}">${mainNote.getNoteTitle()} (${curPos === "start" ? "Start" : "End"})</a></p>`;
+            const backlink = `\n<p dir="ltr">Referred in <a href="${addon.api.convert.note2link(mainNote)}">${mainNote.getNoteTitle()} (${curPos === "start" ? "Start" : "End"})</a></p>`;
             insert(editor, backlink);
           },
           {
@@ -427,9 +425,7 @@ export async function initEditorToolbar(editor: Zotero.EditorInstance) {
               `${indent}${name}`,
               async () => {
                 editor.saveSync();
-                const link = addon.api.convert.note2link(noteItem, {
-                  lineIndex: getLineAtCursor(editor),
-                });
+                const link = addon.api.convert.note2link(noteItem);
                 const html = `<p dir="ltr"><a href="${link}" rel="noopener noreferrer nofollow">${noteItem.getNoteTitle()}</a></p>`;
 
                 let idx = 0;

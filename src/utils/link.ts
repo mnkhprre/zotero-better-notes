@@ -78,7 +78,7 @@ export function getNoteLink(
     if (options.ignore) {
       link = addParam(link, "ignore=1");
     }
-    if (options.lineIndex) {
+    if (typeof options.lineIndex === "number" && options.lineIndex > 0) {
       link = addParam(link, `line=${options.lineIndex}`);
     }
     if (options.sectionName) {
