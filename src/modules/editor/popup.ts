@@ -18,40 +18,71 @@ export function initEditorPopup(editor: Zotero.EditorInstance) {
   if (editor._disableUI) {
     return;
   }
-  const ob = new (ztoolkit.getGlobal("MutationObserver"))((muts) => {
-    for (const mut of muts) {
-      ztoolkit.log(mut);
-      if (
-        (mut.addedNodes.length &&
-          mut.addedNodes[0]?.hasChildNodes() &&
-          (mut.addedNodes[0] as HTMLElement)?.querySelector(".link-popup")) ||
-        (mut.attributeName === "href" &&
-          mut.target.parentElement?.classList.contains("link"))
-      ) {
-        updateEditorLinkPopup(editor);
-      } else if (
-        mut.addedNodes.length &&
-        mut.addedNodes[0]?.hasChildNodes() &&
-        (mut.addedNodes[0] as HTMLElement)?.querySelector(".image-popup")
-      ) {
-        updateEditorImagePopup(editor);
+  const doc = editor._iframeWindow.document;
+  const container = doc.querySelector(".relative-container") || doc.body;
+  if (!container) {
+    return;
+  }
+  const hasMatchingNode = (nodes: NodeList, selector: string) => {
+    for (const node of Array.from(nodes)) {
+      if (node && node.nodeType === 1) {
+        const elem = node as HTMLElement;
+        if (elem.matches?.(selector) || elem.querySelector?.(selector)) {
+          return true;
+        }
       }
     }
+    return false;
+  };
+  const ob = new (ztoolkit.getGlobal("MutationObserver"))((muts) => {
+    let shouldUpdateLink = false;
+    let shouldUpdateImage = false;
+    for (const mut of muts) {
+      if (
+        (mut.addedNodes.length &&
+          hasMatchingNode(mut.addedNodes, ".link-popup")) ||
+        (mut.attributeName === "href" &&
+          (mut.target as HTMLElement)?.closest?.(".link-popup, .link"))
+      ) {
+        shouldUpdateLink = true;
+      } else if (
+        mut.addedNodes.length &&
+        hasMatchingNode(mut.addedNodes, ".image-popup")
+      ) {
+        shouldUpdateImage = true;
+      }
+    }
+    if (shouldUpdateLink) {
+      updateEditorLinkPopup(editor);
+    }
+    if (shouldUpdateImage) {
+      updateEditorImagePopup(editor);
+    }
   });
-  ob.observe(
-    editor._iframeWindow.document.querySelector(".relative-container")!,
-    {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ["href"],
-    },
-  );
+  ob.observe(container, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["href"],
+  });
+  if (doc.querySelector(".link-popup")) {
+    updateEditorLinkPopup(editor);
+  }
 }
 
 async function updateEditorLinkPopup(editor: Zotero.EditorInstance) {
   const _window = editor._iframeWindow;
-  const link = getURLAtCursor(editor);
+  if (Components.utils.isDeadWrapper(_window)) {
+    return;
+  }
+  const linkPopup = _window.document.querySelector(".link-popup");
+  if (!linkPopup) {
+    return;
+  }
+  const link =
+    getURLAtCursor(editor) ||
+    linkPopup.querySelector("a[href]")?.getAttribute("href") ||
+    "";
   const linkParams = getNoteLinkParams(link);
   Object.assign(linkParams, {
     forceTakeover: true,
@@ -168,25 +199,24 @@ async function updateEditorLinkPopup(editor: Zotero.EditorInstance) {
       ],
     });
 
-    const linkPopup = _window.document.querySelector(".link-popup");
-    if (!linkPopup) {
-      return;
-    }
     // Ensure the builtin buttons are appended. Bail out if the iframe is torn
     // down so the condition doesn't throw "dead object" on every poll.
     try {
       await waitUtilAsync(
         () =>
           Components.utils.isDeadWrapper(_window) ||
-          linkPopup.querySelectorAll("button").length >= 2,
+          !linkPopup.isConnected ||
+          linkPopup.querySelectorAll("button").length >= 1,
+        10,
+        500,
       );
     } catch (e) {
+      // Proceed and append even if Zotero's popup structure uses non-button controls
+    }
+    if (Components.utils.isDeadWrapper(_window) || !linkPopup.isConnected) {
       return;
     }
-    if (Components.utils.isDeadWrapper(_window)) {
-      return;
-    }
-    linkPopup?.append(insertButton, updateButton, openButton);
+    linkPopup.append(insertButton, updateButton, openButton);
   } else {
     Array.from(_window.document.querySelectorAll(".link-popup-extra")).forEach(
       (elem) => (elem as HTMLElement)?.remove(),

@@ -334,8 +334,12 @@ function getLineCount(editor: Zotero.EditorInstance) {
 }
 
 function getURLAtCursor(editor: Zotero.EditorInstance) {
-  const core = getEditorCore(editor);
-  return core.pluginState.link.getHref(core.view.state);
+  try {
+    const core = getEditorCore(editor);
+    return core?.pluginState?.link?.getHref?.(core.view.state) || "";
+  } catch (e) {
+    return "";
+  }
 }
 
 function updateURLAtCursor(

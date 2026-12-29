@@ -526,30 +526,38 @@ export async function initEditorToolbar(editor: Zotero.EditorInstance) {
 
   const settingsButton = editor._iframeWindow.document.querySelector(
     ".toolbar .end .dropdown .toolbar-button",
-  ) as HTMLDivElement;
+  ) as HTMLDivElement | null;
 
   const MutationObserver = // @ts-ignore
     editor._iframeWindow.MutationObserver as typeof window.MutationObserver;
-  const observer = new MutationObserver((mutations) => {
-    mutations.forEach(async (mutation) => {
-      if (
-        mutation.type === "attributes" &&
-        mutation.attributeName === "class" &&
-        mutation.target === settingsButton
-      ) {
-        if (settingsButton.classList.contains("active")) {
-          const dropdown = settingsButton.parentElement!;
-          const popup = dropdown.querySelector(".popup") as HTMLDivElement;
-          ztoolkit.log(popup);
-          registerEditorToolbarPopup(editor, popup, await getMenuData(editor));
+  if (settingsButton) {
+    const observer = new MutationObserver((mutations) => {
+      mutations.forEach(async (mutation) => {
+        if (
+          mutation.type === "attributes" &&
+          mutation.attributeName === "class" &&
+          mutation.target === settingsButton
+        ) {
+          if (settingsButton.classList.contains("active")) {
+            const dropdown = settingsButton.parentElement!;
+            const popup = dropdown.querySelector(".popup") as HTMLDivElement;
+            ztoolkit.log(popup);
+            if (popup) {
+              registerEditorToolbarPopup(
+                editor,
+                popup,
+                await getMenuData(editor),
+              );
+            }
+          }
         }
-      }
+      });
     });
-  });
-  observer.observe(settingsButton, {
-    attributes: true,
-    attributeFilter: ["class"],
-  });
+    observer.observe(settingsButton, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+  }
 
   // Add a "To-do List" entry to the note-editor's format dropdown, alongside
   // the built-in list options. The dropdown's popup is created by React only

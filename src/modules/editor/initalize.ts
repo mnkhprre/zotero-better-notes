@@ -75,23 +75,32 @@ async function onEditorInstanceCreated(editor: Zotero.EditorInstance) {
     return;
   }
   // The editor instance may be destroyed before the promise resolves
-  try {
-    await injectEditorScripts(editor._iframeWindow);
-    injectEditorCSS(editor._iframeWindow);
-    initEditorImagePreviewer(editor);
-    await initEditorToolbar(editor);
-    initEditorPopup(editor);
-    initEditorMenu(editor);
-    initEditorPlugins(editor);
-    await initEditorMagicKeyCommands(editor);
-    await initEditorSections(editor);
-    await initEditorMarkdownMode(editor);
-  } catch (e) {
-    const isDead =
-      !Zotero.Notes._editorInstances.includes(editor) ||
-      Components.utils.isDeadWrapper(editor._iframeWindow);
-    if (!isDead) {
-      throw e;
+  const runStep = async (name: string, fn: () => unknown | Promise<unknown>) => {
+    try {
+      await fn();
+    } catch (e) {
+      const isDead =
+        !Zotero.Notes._editorInstances.includes(editor) ||
+        Components.utils.isDeadWrapper(editor._iframeWindow);
+      if (!isDead) {
+        ztoolkit.log(`[BN editor init] ${name} error`, e);
+      }
     }
-  }
+  };
+  await runStep("injectEditorScripts", () =>
+    injectEditorScripts(editor._iframeWindow),
+  );
+  await runStep("injectEditorCSS", () => injectEditorCSS(editor._iframeWindow));
+  await runStep("initEditorImagePreviewer", () =>
+    initEditorImagePreviewer(editor),
+  );
+  await runStep("initEditorToolbar", () => initEditorToolbar(editor));
+  await runStep("initEditorPopup", () => initEditorPopup(editor));
+  await runStep("initEditorMenu", () => initEditorMenu(editor));
+  await runStep("initEditorPlugins", () => initEditorPlugins(editor));
+  await runStep("initEditorMagicKeyCommands", () =>
+    initEditorMagicKeyCommands(editor),
+  );
+  await runStep("initEditorSections", () => initEditorSections(editor));
+  await runStep("initEditorMarkdownMode", () => initEditorMarkdownMode(editor));
 }

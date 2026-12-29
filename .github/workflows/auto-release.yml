@@ -1,0 +1,149 @@
+name: Auto Build and Release
+
+on:
+  push:
+    branches:
+      - master
+    paths-ignore:
+      - "update.json"
+      - "update-beta.json"
+      - "CHANGELOG.md"
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump type"
+        required: false
+        default: "patch"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        !startsWith(github.event.head_commit.message, 'chore(release):') &&
+        !startsWith(github.event.head_commit.message, 'chore(publish):')
+      )
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Calculate next sequential version
+        id: version
+        shell: bash
+        run: |
+          git fetch --tags --force
+
+          BUMP="${{ inputs.bump || 'patch' }}"
+
+          NEXT_VERSION=$(node -e '
+            const { execSync } = require("child_process");
+            const fs = require("fs");
+
+            const bump = process.argv[1] || "patch";
+            const semverRe = /^v?(\d+)\.(\d+)\.(\d+)$/;
+
+            const parse = (v) => {
+              const m = String(v || "").trim().match(semverRe);
+              return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+            };
+
+            const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+
+            const candidates = [];
+
+            // Collect existing git tags (vX.Y.Z)
+            const rawTags = execSync("git tag -l", { encoding: "utf8" })
+              .split(/\r?\n/)
+              .filter(Boolean);
+            for (const t of rawTags) {
+              const parsed = parse(t);
+              if (parsed) candidates.push(parsed);
+            }
+
+            // Also consider package.json version
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const pkgVer = parse(pkg.version);
+            if (pkgVer) candidates.push(pkgVer);
+
+            let latest = [0, 0, 0];
+            for (const c of candidates) {
+              if (cmp(c, latest) > 0) latest = c;
+            }
+
+            let [maj, min, pat] = latest;
+            if (bump === "major") {
+              maj += 1;
+              min = 0;
+              pat = 0;
+            } else if (bump === "minor") {
+              min += 1;
+              pat = 0;
+            } else {
+              pat += 1;
+            }
+
+            console.log(`${maj}.${min}.${pat}`);
+          ' "$BUMP")
+
+          echo "Calculated next version: v${NEXT_VERSION}"
+          echo "version=${NEXT_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${NEXT_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Update package version
+        run: npm version "${{ steps.version.outputs.version }}" --no-git-tag-version --allow-same-version
+
+      - name: Install dependencies
+        run: npm install -f
+
+      - name: Build XPI
+        run: npm run build
+
+      - name: Sync update manifests and commit release
+        run: |
+          cp build/update.json update.json
+          if [ -f build/update-beta.json ]; then
+            cp build/update-beta.json update-beta.json
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add package.json package-lock.json update.json README.md
+          if [ -f update-beta.json ]; then
+            git add update-beta.json
+          fi
+
+          git commit -m "chore(release): ${{ steps.version.outputs.tag }} [skip ci]"
+          git tag -a "${{ steps.version.outputs.tag }}" -m "Release ${{ steps.version.outputs.tag }}"
+          git push origin HEAD:master
+          git push origin "${{ steps.version.outputs.tag }}"
+
+      - name: Create GitHub Release
+        run: |
+          XPI_FILES=(build/*.xpi)
+          gh release create "${{ steps.version.outputs.tag }}" "${XPI_FILES[@]}" \
+            --title "${{ steps.version.outputs.tag }}" \
+            --generate-notes
