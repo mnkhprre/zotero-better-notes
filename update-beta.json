@@ -3,9 +3,9 @@
     "Knowledge4Zotero@windingwind.com": {
       "updates": [
         {
-          "version": "3.3.7",
-          "update_link": "https://github.com/mnkhprre/zotero-better-notes/releases/download/v3.3.7/better-notes-for-zotero.xpi",
-          "update_hash": "sha512:06a24a3f0ad15bd24fb6e5f8de0da7b4cbcea390b45b37d4ae38eeca6a78881807444c652e4cff5cbf772cba7fbc4af7bfab0465dfc5b52775f9bf0547a4c209",
+          "version": "3.3.8",
+          "update_link": "https://github.com/mnkhprre/zotero-better-notes/releases/download/v3.3.8/better-notes-for-zotero.xpi",
+          "update_hash": "sha512:b2a1bd51886dae92c0ecc41e230c5b9caf29ad58a0da0ace1d05eaf1669dd332dae13a2e72fd6ce057ad80ab982c5d4df7424512313998d85f28b6b943552a98",
           "applications": {
             "zotero": {
               "strict_min_version": "8.0-beta.21",
